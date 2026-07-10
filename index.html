@@ -1,1736 +1,995 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-	<head>
-		<meta charset="UTF-8" />
-		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-		<title>TimeStamp — Face Attendance</title>
-		<link rel="preconnect" href="https://fonts.googleapis.com" />
-		<link
-			href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
-			rel="stylesheet"
-		/>
-		<script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
-		<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-		<style>
-			:root {
-				--bg: #14171c;
-				--surface: #1c2129;
-				--surface-2: #232933;
-				--border: #2c333f;
-				--accent: #e8a33d;
-				--accent-dim: #b87f2e;
-				--success: #4caf6d;
-				--danger: #d9534f;
-				--text: #e8e6e1;
-				--text-dim: #8b92a0;
-			}
-			* {
-				box-sizing: border-box;
-			}
-			body {
-				margin: 0;
-				background: var(--bg);
-				color: var(--text);
-				font-family: "Inter", sans-serif;
-				-webkit-font-smoothing: antialiased;
-			}
-			.mono {
-				font-family: "JetBrains Mono", monospace;
-			}
-			.hidden {
-				display: none !important;
-			}
-			.app {
-				max-width: 520px;
-				margin: 0 auto;
-				min-height: 100vh;
-				display: flex;
-				flex-direction: column;
-				background: var(--bg);
-				position: relative;
-			}
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TimeStamp — Face Attendance</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+  :root{
+    --bg:#14171C; --surface:#1C2129; --surface-2:#232933; --border:#2C333F;
+    --accent:#E8A33D; --accent-dim:#B87F2E; --success:#4CAF6D; --danger:#D9534F;
+    --text:#E8E6E1; --text-dim:#8B92A0;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;-webkit-font-smoothing:antialiased;}
+  .mono{font-family:'JetBrains Mono',monospace;}
+  .hidden{display:none !important;}
+  .app{max-width:520px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column;background:var(--bg);position:relative;}
 
-			/* ---------- Loading overlay ---------- */
-			#loadingOverlay {
-				position: fixed;
-				inset: 0;
-				background: var(--bg);
-				z-index: 100;
-				display: flex;
-				flex-direction: column;
-				align-items: center;
-				justify-content: center;
-				gap: 16px;
-			}
-			#loadingOverlay .ring {
-				width: 52px;
-				height: 52px;
-				border-radius: 50%;
-				border: 3px solid var(--border);
-				border-top-color: var(--accent);
-				animation: spin 0.9s linear infinite;
-			}
-			@keyframes spin {
-				to {
-					transform: rotate(360deg);
-				}
-			}
-			#loadingOverlay .msg {
-				font-family: "JetBrains Mono";
-				font-size: 13px;
-				color: var(--text-dim);
-				text-align: center;
-				padding: 0 30px;
-			}
-			#loadingOverlay .msg b {
-				color: var(--accent);
-			}
-			#loadingOverlay .note {
-				font-size: 11px;
-				color: var(--text-dim);
-				text-align: center;
-				padding: 0 40px;
-				max-width: 320px;
-			}
+  /* ---------- Loading overlay ---------- */
+  #loadingOverlay{
+    position:fixed;inset:0;background:var(--bg);z-index:100;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;
+  }
+  #loadingOverlay .ring{
+    width:52px;height:52px;border-radius:50%;border:3px solid var(--border);border-top-color:var(--accent);
+    animation:spin 0.9s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+  #loadingOverlay .msg{font-family:'JetBrains Mono';font-size:13px;color:var(--text-dim);text-align:center;padding:0 30px;}
+  #loadingOverlay .msg b{color:var(--accent);}
+  #loadingOverlay .note{font-size:11px;color:var(--text-dim);text-align:center;padding:0 40px;max-width:320px;}
 
-			/* ---------- Page select (landing) ---------- */
-			#pageSelect {
-				padding: 20px;
-				flex: 1;
-				display: flex;
-				flex-direction: column;
-				justify-content: center;
-				gap: 14px;
-			}
-			#pageSelect .brandline {
-				text-align: center;
-				margin-bottom: 10px;
-			}
-			#pageSelect .brandline .dot {
-				width: 9px;
-				height: 9px;
-				border-radius: 50%;
-				background: var(--accent);
-				display: inline-block;
-				box-shadow: 0 0 8px var(--accent);
-				margin-right: 8px;
-			}
-			#pageSelect .brandline h1 {
-				font-family: "Space Grotesk";
-				font-size: 19px;
-				display: inline;
-				font-weight: 700;
-			}
-			.tile {
-				background: var(--surface);
-				border: 1px solid var(--border);
-				border-radius: 16px;
-				padding: 22px;
-				cursor: pointer;
-				text-align: left;
-				transition: border-color 0.15s;
-			}
-			.tile:hover {
-				border-color: var(--accent-dim);
-			}
-			.tile .tile-icon {
-				font-size: 26px;
-				margin-bottom: 8px;
-			}
-			.tile .tile-title {
-				font-family: "Space Grotesk";
-				font-weight: 700;
-				font-size: 17px;
-				margin-bottom: 4px;
-			}
-			.tile .tile-desc {
-				font-size: 12px;
-				color: var(--text-dim);
-				line-height: 1.5;
-			}
+  /* ---------- Page select (landing) ---------- */
+  #pageSelect{padding:20px;flex:1;display:flex;flex-direction:column;justify-content:center;gap:14px;}
+  #pageSelect .brandline{text-align:center;margin-bottom:10px;}
+  #pageSelect .brandline .dot{width:9px;height:9px;border-radius:50%;background:var(--accent);display:inline-block;box-shadow:0 0 8px var(--accent);margin-right:8px;}
+  #pageSelect .brandline h1{font-family:'Space Grotesk';font-size:19px;display:inline;font-weight:700;}
+  .tile{
+    background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:22px;
+    cursor:pointer;text-align:left;transition:border-color 0.15s;
+  }
+  .tile:hover{border-color:var(--accent-dim);}
+  .tile .tile-icon{font-size:26px;margin-bottom:8px;}
+  .tile .tile-title{font-family:'Space Grotesk';font-weight:700;font-size:17px;margin-bottom:4px;}
+  .tile .tile-desc{font-size:12px;color:var(--text-dim);line-height:1.5;}
 
-			/* ---------- Shared page chrome ---------- */
-			.page-header {
-				padding: 16px 20px 14px;
-				border-bottom: 1px solid var(--border);
-				display: flex;
-				align-items: center;
-				justify-content: space-between;
-				gap: 10px;
-			}
-			.page-header .left {
-				display: flex;
-				align-items: center;
-				gap: 10px;
-			}
-			.page-header .back-btn {
-				background: none;
-				border: none;
-				color: var(--text-dim);
-				font-size: 18px;
-				cursor: pointer;
-				padding: 0;
-				line-height: 1;
-			}
-			.page-header h1 {
-				font-size: 16px;
-				margin: 0;
-				font-family: "Space Grotesk";
-				font-weight: 700;
-			}
-			.page-header .sub {
-				font-size: 10px;
-				color: var(--text-dim);
-				letter-spacing: 0.08em;
-				text-transform: uppercase;
-				margin-top: 2px;
-			}
-			.user-badge {
-				display: flex;
-				align-items: center;
-				gap: 8px;
-				font-size: 11px;
-				color: var(--text-dim);
-				flex-shrink: 0;
-			}
-			.user-badge .role-pill {
-				font-family: "JetBrains Mono";
-				font-size: 10px;
-				padding: 2px 7px;
-				border-radius: 20px;
-				border: 1px solid var(--accent-dim);
-				color: var(--accent);
-				text-transform: uppercase;
-				letter-spacing: 0.05em;
-			}
-			.user-badge button {
-				background: none;
-				border: none;
-				color: var(--text-dim);
-				text-decoration: underline;
-				font-size: 11px;
-				cursor: pointer;
-				font-family: "Inter";
-				padding: 0;
-				white-space: nowrap;
-			}
+  /* ---------- Shared page chrome ---------- */
+  .page-header{padding:16px 20px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:10px;}
+  .page-header .left{display:flex;align-items:center;gap:10px;}
+  .page-header .back-btn{background:none;border:none;color:var(--text-dim);font-size:18px;cursor:pointer;padding:0;line-height:1;}
+  .page-header h1{font-size:16px;margin:0;font-family:'Space Grotesk';font-weight:700;}
+  .page-header .sub{font-size:10px;color:var(--text-dim);letter-spacing:0.08em;text-transform:uppercase;margin-top:2px;}
+  .user-badge{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--text-dim);flex-shrink:0;}
+  .user-badge .role-pill{font-family:'JetBrains Mono';font-size:10px;padding:2px 7px;border-radius:20px;border:1px solid var(--accent-dim);color:var(--accent);text-transform:uppercase;letter-spacing:0.05em;}
+  .user-badge button{background:none;border:none;color:var(--text-dim);text-decoration:underline;font-size:11px;cursor:pointer;font-family:'Inter';padding:0;white-space:nowrap;}
 
-			nav.subtabs {
-				display: flex;
-				border-bottom: 1px solid var(--border);
-			}
-			nav.subtabs button {
-				flex: 1;
-				background: none;
-				border: none;
-				color: var(--text-dim);
-				font-family: "Inter";
-				font-size: 12px;
-				font-weight: 600;
-				letter-spacing: 0.03em;
-				padding: 12px 6px;
-				cursor: pointer;
-				border-bottom: 2px solid transparent;
-				text-transform: uppercase;
-			}
-			nav.subtabs button.active {
-				color: var(--accent);
-				border-bottom-color: var(--accent);
-			}
+  nav.subtabs{display:flex;border-bottom:1px solid var(--border);}
+  nav.subtabs button{
+    flex:1;background:none;border:none;color:var(--text-dim);font-family:'Inter';font-size:12px;font-weight:600;
+    letter-spacing:0.03em;padding:12px 6px;cursor:pointer;border-bottom:2px solid transparent;text-transform:uppercase;
+  }
+  nav.subtabs button.active{color:var(--accent);border-bottom-color:var(--accent);}
 
-			main {
-				flex: 1;
-				padding: 20px;
-				padding-bottom: 40px;
-			}
+  main{flex:1;padding:20px;padding-bottom:40px;}
 
-			/* KIOSK */
-			.scan-frame {
-				position: relative;
-				width: 100%;
-				aspect-ratio: 3/4;
-				border-radius: 18px;
-				overflow: hidden;
-				background: #000;
-				border: 1px solid var(--border);
-			}
-			.scan-frame video {
-				width: 100%;
-				height: 100%;
-				object-fit: cover;
-				transform: scaleX(-1);
-			}
-			.scan-frame canvas {
-				position: absolute;
-				top: 0;
-				left: 0;
-				width: 100%;
-				height: 100%;
-				transform: scaleX(-1);
-			}
-			.corner {
-				position: absolute;
-				width: 26px;
-				height: 26px;
-				border-color: var(--accent);
-				opacity: 0.85;
-			}
-			.corner.tl {
-				top: 14px;
-				left: 14px;
-				border-top: 3px solid var(--accent);
-				border-left: 3px solid var(--accent);
-				border-radius: 6px 0 0 0;
-			}
-			.corner.tr {
-				top: 14px;
-				right: 14px;
-				border-top: 3px solid var(--accent);
-				border-right: 3px solid var(--accent);
-				border-radius: 0 6px 0 0;
-			}
-			.corner.bl {
-				bottom: 14px;
-				left: 14px;
-				border-bottom: 3px solid var(--accent);
-				border-left: 3px solid var(--accent);
-				border-radius: 0 0 0 6px;
-			}
-			.corner.br {
-				bottom: 14px;
-				right: 14px;
-				border-bottom: 3px solid var(--accent);
-				border-right: 3px solid var(--accent);
-				border-radius: 0 0 6px 0;
-			}
+  /* KIOSK */
+  .scan-frame{position:relative;width:100%;aspect-ratio:3/4;border-radius:18px;overflow:hidden;background:#000;border:1px solid var(--border);}
+  .scan-frame video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1);}
+  .scan-frame canvas{position:absolute;top:0;left:0;width:100%;height:100%;transform:scaleX(-1);}
+  .corner{position:absolute;width:26px;height:26px;border-color:var(--accent);opacity:0.85;}
+  .corner.tl{top:14px;left:14px;border-top:3px solid var(--accent);border-left:3px solid var(--accent);border-radius:6px 0 0 0;}
+  .corner.tr{top:14px;right:14px;border-top:3px solid var(--accent);border-right:3px solid var(--accent);border-radius:0 6px 0 0;}
+  .corner.bl{bottom:14px;left:14px;border-bottom:3px solid var(--accent);border-left:3px solid var(--accent);border-radius:0 0 0 6px;}
+  .corner.br{bottom:14px;right:14px;border-bottom:3px solid var(--accent);border-right:3px solid var(--accent);border-radius:0 0 6px 0;}
 
-			.status-bar {
-				margin-top: 16px;
-				text-align: center;
-			}
-			.status-line {
-				font-family: "JetBrains Mono";
-				font-size: 13px;
-				letter-spacing: 0.06em;
-				color: var(--text-dim);
-			}
-			.status-line.ok {
-				color: var(--success);
-			}
-			.status-line.no {
-				color: var(--danger);
-			}
-			.status-big {
-				font-family: "Space Grotesk";
-				font-weight: 700;
-				font-size: 26px;
-				margin-top: 6px;
-				min-height: 32px;
-			}
-			.status-big.ok {
-				color: var(--success);
-			}
-			.status-big.no {
-				color: var(--danger);
-			}
-			.clock {
-				text-align: center;
-				margin-top: 18px;
-				font-family: "JetBrains Mono";
-				font-size: 15px;
-				color: var(--text-dim);
-			}
+  .status-bar{margin-top:16px;text-align:center;}
+  .status-line{font-family:'JetBrains Mono';font-size:13px;letter-spacing:0.06em;color:var(--text-dim);}
+  .status-line.ok{color:var(--success);}
+  .status-line.no{color:var(--danger);}
+  .status-big{font-family:'Space Grotesk';font-weight:700;font-size:26px;margin-top:6px;min-height:32px;}
+  .status-big.ok{color:var(--success);}
+  .status-big.no{color:var(--danger);}
+  .clock{text-align:center;margin-top:18px;font-family:'JetBrains Mono';font-size:15px;color:var(--text-dim);}
 
-			.kiosk-log {
-				margin-top: 20px;
-				border-top: 1px dashed var(--border);
-				padding-top: 14px;
-			}
-			.kiosk-log .row {
-				display: flex;
-				justify-content: space-between;
-				font-family: "JetBrains Mono";
-				font-size: 12px;
-				color: var(--text-dim);
-				padding: 5px 0;
-			}
-			.kiosk-log .row span.name {
-				color: var(--text);
-			}
-			.kiosk-log .row span.tag-in {
-				color: var(--success);
-			}
-			.kiosk-log .row span.tag-out {
-				color: var(--accent);
-			}
+  .kiosk-log{margin-top:20px;border-top:1px dashed var(--border);padding-top:14px;}
+  .kiosk-log .row{display:flex;justify-content:space-between;font-family:'JetBrains Mono';font-size:12px;color:var(--text-dim);padding:5px 0;}
+  .kiosk-log .row span.name{color:var(--text);}
+  .kiosk-log .row span.tag-in{color:var(--success);}
+  .kiosk-log .row span.tag-out{color:var(--accent);}
 
-			/* CARDS / FORMS (shared) */
-			.card {
-				background: var(--surface);
-				border: 1px solid var(--border);
-				border-radius: 14px;
-				padding: 16px;
-				margin-bottom: 14px;
-			}
-			.field {
-				margin-bottom: 14px;
-				text-align: left;
-			}
-			.field label {
-				display: block;
-				font-size: 11px;
-				color: var(--text-dim);
-				text-transform: uppercase;
-				letter-spacing: 0.08em;
-				margin-bottom: 6px;
-			}
-			.field input[type="text"],
-			.field input[type="password"] {
-				width: 100%;
-				background: var(--surface-2);
-				border: 1px solid var(--border);
-				border-radius: 8px;
-				padding: 11px 12px;
-				color: var(--text);
-				font-family: "Inter";
-				font-size: 14px;
-			}
-			button.primary {
-				background: var(--accent);
-				color: #181205;
-				border: none;
-				border-radius: 8px;
-				padding: 12px 16px;
-				font-family: "Inter";
-				font-weight: 600;
-				font-size: 14px;
-				cursor: pointer;
-				width: 100%;
-			}
-			button.primary:disabled {
-				opacity: 0.5;
-				cursor: default;
-			}
-			button.ghost {
-				background: transparent;
-				color: var(--text-dim);
-				border: 1px solid var(--border);
-				border-radius: 8px;
-				padding: 9px 14px;
-				font-family: "Inter";
-				font-size: 13px;
-				cursor: pointer;
-			}
-			button.danger-link {
-				background: none;
-				border: none;
-				color: var(--danger);
-				font-size: 12px;
-				cursor: pointer;
-				font-family: "Inter";
-			}
+  /* CARDS / FORMS (shared) */
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px;margin-bottom:14px;}
+  .field{margin-bottom:14px;text-align:left;}
+  .field label{display:block;font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px;}
+  .field input[type=text], .field input[type=password]{
+    width:100%;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;
+    padding:11px 12px;color:var(--text);font-family:'Inter';font-size:14px;
+  }
+  button.primary{background:var(--accent);color:#181205;border:none;border-radius:8px;padding:12px 16px;font-family:'Inter';font-weight:600;font-size:14px;cursor:pointer;width:100%;}
+  button.primary:disabled{opacity:0.5;cursor:default;}
+  button.ghost{background:transparent;color:var(--text-dim);border:1px solid var(--border);border-radius:8px;padding:9px 14px;font-family:'Inter';font-size:13px;cursor:pointer;}
+  button.danger-link{background:none;border:none;color:var(--danger);font-size:12px;cursor:pointer;font-family:'Inter';}
 
-			.mini-video-wrap {
-				position: relative;
-				width: 100%;
-				aspect-ratio: 1;
-				border-radius: 12px;
-				overflow: hidden;
-				background: #000;
-				margin-bottom: 12px;
-			}
-			.mini-video-wrap video {
-				width: 100%;
-				height: 100%;
-				object-fit: cover;
-				transform: scaleX(-1);
-			}
+  .mini-video-wrap{position:relative;width:100%;aspect-ratio:1;border-radius:12px;overflow:hidden;background:#000;margin-bottom:12px;}
+  .mini-video-wrap video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1);}
 
-			.row-item {
-				display: flex;
-				align-items: center;
-				justify-content: space-between;
-				padding: 12px 0;
-				border-bottom: 1px solid var(--border);
-			}
-			.row-item:last-child {
-				border-bottom: none;
-			}
-			.row-item .name {
-				font-weight: 600;
-				font-size: 14px;
-			}
-			.row-item .meta {
-				font-size: 11px;
-				color: var(--text-dim);
-				font-family: "JetBrains Mono";
-				margin-top: 2px;
-			}
+  .row-item{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border);}
+  .row-item:last-child{border-bottom:none;}
+  .row-item .name{font-weight:600;font-size:14px;}
+  .row-item .meta{font-size:11px;color:var(--text-dim);font-family:'JetBrains Mono';margin-top:2px;}
 
-			.section-title {
-				font-family: "Space Grotesk";
-				font-weight: 700;
-				font-size: 15px;
-				margin: 0 0 12px;
-				letter-spacing: 0.01em;
-			}
+  .section-title{font-family:'Space Grotesk';font-weight:700;font-size:15px;margin:0 0 12px;letter-spacing:0.01em;}
 
-			/* DASHBOARD */
-			.range-tabs {
-				display: flex;
-				gap: 8px;
-				margin-bottom: 16px;
-			}
-			.range-tabs button {
-				flex: 1;
-				background: var(--surface);
-				border: 1px solid var(--border);
-				color: var(--text-dim);
-				padding: 8px;
-				border-radius: 8px;
-				font-size: 12px;
-				font-family: "Inter";
-				font-weight: 600;
-				cursor: pointer;
-			}
-			.range-tabs button.active {
-				border-color: var(--accent);
-				color: var(--accent);
-			}
+  /* DASHBOARD */
+  .range-tabs{display:flex;gap:8px;margin-bottom:16px;}
+  .range-tabs button{flex:1;background:var(--surface);border:1px solid var(--border);color:var(--text-dim);padding:8px;border-radius:8px;font-size:12px;font-family:'Inter';font-weight:600;cursor:pointer;}
+  .range-tabs button.active{border-color:var(--accent);color:var(--accent);}
 
-			.emp-card {
-				background: var(--surface);
-				border: 1px solid var(--border);
-				border-radius: 14px;
-				padding: 16px;
-				margin-bottom: 14px;
-			}
-			.emp-card .head {
-				display: flex;
-				justify-content: space-between;
-				align-items: baseline;
-				margin-bottom: 10px;
-			}
-			.emp-card .head .name {
-				font-family: "Space Grotesk";
-				font-weight: 700;
-				font-size: 15px;
-			}
-			.stamp {
-				font-family: "JetBrains Mono";
-				font-weight: 700;
-				font-size: 20px;
-				color: var(--accent);
-				border: 2px solid var(--accent);
-				border-radius: 8px;
-				padding: 2px 10px;
-				transform: rotate(-2deg);
-				display: inline-block;
-			}
-			.summary-row {
-				display: flex;
-				gap: 14px;
-				margin-bottom: 12px;
-				font-family: "JetBrains Mono";
-				font-size: 11px;
-				color: var(--text-dim);
-			}
-			.summary-row b {
-				color: var(--text);
-				font-size: 13px;
-				display: block;
-			}
+  .emp-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px;margin-bottom:14px;}
+  .emp-card .head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px;}
+  .emp-card .head .name{font-family:'Space Grotesk';font-weight:700;font-size:15px;}
+  .stamp{font-family:'JetBrains Mono';font-weight:700;font-size:20px;color:var(--accent);border:2px solid var(--accent);border-radius:8px;padding:2px 10px;transform:rotate(-2deg);display:inline-block;}
+  .summary-row{display:flex;gap:14px;margin-bottom:12px;font-family:'JetBrains Mono';font-size:11px;color:var(--text-dim);}
+  .summary-row b{color:var(--text);font-size:13px;display:block;}
 
-			.day-line {
-				display: flex;
-				align-items: center;
-				gap: 10px;
-				padding: 6px 0;
-			}
-			.day-line .date {
-				width: 64px;
-				flex-shrink: 0;
-				font-family: "JetBrains Mono";
-				font-size: 11px;
-				color: var(--text-dim);
-			}
-			.day-line .track {
-				flex: 1;
-				height: 16px;
-				background: var(--surface-2);
-				border-radius: 4px;
-				position: relative;
-				overflow: hidden;
-			}
-			.day-line .seg {
-				position: absolute;
-				top: 0;
-				bottom: 0;
-				background: var(--accent);
-				opacity: 0.85;
-			}
-			.day-line .hrs {
-				width: 52px;
-				text-align: right;
-				flex-shrink: 0;
-				font-family: "JetBrains Mono";
-				font-size: 11px;
-				color: var(--text);
-			}
-			.day-line.absent .date {
-				color: var(--danger);
-			}
-			.day-line.absent .track::after {
-				content: "ABSENT";
-				position: absolute;
-				left: 6px;
-				top: 1px;
-				font-size: 9px;
-				letter-spacing: 0.1em;
-				color: var(--danger);
-				font-family: "JetBrains Mono";
-			}
+  .day-line{display:flex;align-items:center;gap:10px;padding:6px 0;}
+  .day-line .date{width:64px;flex-shrink:0;font-family:'JetBrains Mono';font-size:11px;color:var(--text-dim);}
+  .day-line .track{flex:1;height:16px;background:var(--surface-2);border-radius:4px;position:relative;overflow:hidden;}
+  .day-line .seg{position:absolute;top:0;bottom:0;background:var(--accent);opacity:0.85;}
+  .day-line .hrs{width:52px;text-align:right;flex-shrink:0;font-family:'JetBrains Mono';font-size:11px;color:var(--text);}
+  .day-line.absent .date{color:var(--danger);}
+  .day-line.absent .track::after{content:'ABSENT';position:absolute;left:6px;top:1px;font-size:9px;letter-spacing:0.1em;color:var(--danger);font-family:'JetBrains Mono';}
 
-			.empty-note {
-				color: var(--text-dim);
-				font-size: 13px;
-				text-align: center;
-				padding: 20px 0;
-			}
-			select.emp-select {
-				width: 100%;
-				background: var(--surface-2);
-				border: 1px solid var(--border);
-				border-radius: 8px;
-				padding: 11px 12px;
-				color: var(--text);
-				font-family: "Inter";
-				font-size: 14px;
-				margin-bottom: 14px;
-			}
-			.disclaimer {
-				font-size: 11px;
-				color: var(--text-dim);
-				line-height: 1.5;
-				margin-top: 18px;
-				padding-top: 14px;
-				border-top: 1px dashed var(--border);
-			}
+  .empty-note{color:var(--text-dim);font-size:13px;text-align:center;padding:20px 0;}
+  select.emp-select{width:100%;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:11px 12px;color:var(--text);font-family:'Inter';font-size:14px;margin-bottom:14px;}
+  .disclaimer{font-size:11px;color:var(--text-dim);line-height:1.5;margin-top:18px;padding-top:14px;border-top:1px dashed var(--border);}
 
-			/* AUTH */
-			.auth-wrap {
-				max-width: 360px;
-				margin: 20px auto 0;
-				text-align: center;
-			}
-			.auth-wrap .lock {
-				font-size: 34px;
-				margin-bottom: 6px;
-			}
-			.auth-wrap h2 {
-				font-family: "Space Grotesk";
-				font-size: 18px;
-				margin: 0 0 4px;
-			}
-			.auth-wrap p.hint {
-				font-size: 12px;
-				color: var(--text-dim);
-				margin: 0 0 20px;
-			}
-			.auth-error {
-				color: var(--danger);
-				font-size: 12px;
-				margin-top: 10px;
-				min-height: 16px;
-				font-family: "JetBrains Mono";
-			}
+  /* AUTH */
+  .auth-wrap{max-width:360px;margin:20px auto 0;text-align:center;}
+  .auth-wrap .lock{font-size:34px;margin-bottom:6px;}
+  .auth-wrap h2{font-family:'Space Grotesk';font-size:18px;margin:0 0 4px;}
+  .auth-wrap p.hint{font-size:12px;color:var(--text-dim);margin:0 0 20px;}
+  .auth-error{color:var(--danger);font-size:12px;margin-top:10px;min-height:16px;font-family:'JetBrains Mono';}
 
-			.acct-row {
-				display: flex;
-				align-items: center;
-				justify-content: space-between;
-				padding: 12px 0;
-				border-bottom: 1px solid var(--border);
-			}
-			.acct-row:last-child {
-				border-bottom: none;
-			}
-			.acct-row .who {
-				font-weight: 600;
-				font-size: 14px;
-			}
-			.acct-row .meta {
-				font-size: 11px;
-				color: var(--text-dim);
-				font-family: "JetBrains Mono";
-				margin-top: 2px;
-			}
-		</style>
-	</head>
-	<body>
-		<div class="app">
-			<!-- LOADING OVERLAY -->
-			<div id="loadingOverlay">
-				<div class="ring"></div>
-				<div class="msg" id="loadingMsg">Starting up…</div>
-				<div class="note">
-					First time on this device, the face-recognition model (~6MB) has to
-					download once. After that your browser caches it and this is instant.
-				</div>
-			</div>
+  .acct-row{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border);}
+  .acct-row:last-child{border-bottom:none;}
+  .acct-row .who{font-weight:600;font-size:14px;}
+  .acct-row .meta{font-size:11px;color:var(--text-dim);font-family:'JetBrains Mono';margin-top:2px;}
 
-			<!-- PAGE SELECT (landing) -->
-			<div id="pageSelect" class="hidden">
-				<div class="brandline">
-					<span class="dot"></span>
-					<h1>TimeStamp</h1>
-				</div>
-				<div class="tile" id="goStation">
-					<div class="tile-icon">🖥️</div>
-					<div class="tile-title">Attendance Station</div>
-					<div class="tile-desc">
-						The device employees use to punch in/out with face recognition. Also
-						where new employees get registered.
-					</div>
-				</div>
-				<div class="tile" id="goAdmin">
-					<div class="tile-icon">📊</div>
-					<div class="tile-title">Admin Records</div>
-					<div class="tile-desc">
-						Employee list, daily hours, absences, and Excel export. Login
-						required.
-					</div>
-				</div>
-			</div>
+  /* DB SETUP GATE */
+  #dbSetupGate{position:fixed;inset:0;background:var(--bg);z-index:200;overflow-y:auto;padding:24px 20px 60px;}
+  #dbSetupGate .wrap{max-width:420px;margin:0 auto;}
+  #dbSetupGate h2{font-family:'Space Grotesk';font-size:19px;margin:0 0 6px;}
+  #dbSetupGate p{font-size:13px;color:var(--text-dim);line-height:1.6;}
+  #dbSetupGate ol{font-size:13px;color:var(--text-dim);line-height:1.9;padding-left:20px;}
+  #dbSetupGate ol b{color:var(--text);}
+  #dbSetupGate code{background:var(--surface-2);padding:1px 6px;border-radius:4px;font-family:'JetBrains Mono';font-size:12px;color:var(--accent);}
+  .setup-error{color:var(--danger);font-size:12px;margin-top:10px;font-family:'JetBrains Mono';white-space:pre-wrap;}
 
-			<!-- STATION PAGE -->
-			<div id="stationPage" class="hidden">
-				<div class="page-header">
-					<div class="left">
-						<button class="back-btn" data-back>←</button>
-						<div>
-							<h1>Attendance Station</h1>
-							<div class="sub">Punch clock</div>
-						</div>
-					</div>
-					<div class="user-badge" id="stationBadge"></div>
-				</div>
-				<nav class="subtabs">
-					<button class="sub-btn active" data-sub="kiosk">Kiosk</button>
-					<button class="sub-btn" data-sub="register">Register</button>
-				</nav>
-				<main>
-					<section id="sub-kiosk">
-						<div class="scan-frame">
-							<video id="kioskVideo" autoplay muted playsinline></video>
-							<canvas id="kioskCanvas"></canvas>
-							<div class="corner tl"></div>
-							<div class="corner tr"></div>
-							<div class="corner bl"></div>
-							<div class="corner br"></div>
-						</div>
-						<div class="status-bar">
-							<div class="status-line mono" id="statusLine">scanning…</div>
-							<div class="status-big" id="statusBig"></div>
-						</div>
-						<div class="clock mono" id="clock"></div>
-						<div class="kiosk-log">
-							<div class="section-title" style="margin-bottom: 8px">
-								Recent punches
-							</div>
-							<div id="kioskLog"></div>
-						</div>
-					</section>
+  /* live error banner — errors are now shown, never swallowed silently */
+  #errorBanner{
+    position:fixed;top:0;left:0;right:0;z-index:300;background:var(--danger);color:#fff;
+    font-family:'JetBrains Mono';font-size:12px;padding:10px 16px;display:none;
+    max-height:40vh;overflow-y:auto;
+  }
+  #errorBanner.show{display:block;}
+  #errorBanner button{float:right;background:none;border:none;color:#fff;font-weight:700;cursor:pointer;}
+</style>
+</head>
+<body>
+<div class="app">
 
-					<section id="sub-register" class="hidden">
-						<div id="registerGate"></div>
-						<div id="registerContent" class="hidden">
-							<div class="card">
-								<div class="section-title">Register employee</div>
-								<div class="field">
-									<label>Full name</label>
-									<input
-										type="text"
-										id="newEmpName"
-										placeholder="e.g. Sunita Thapa"
-									/>
-								</div>
-								<div class="mini-video-wrap">
-									<video id="regVideo" autoplay muted playsinline></video>
-								</div>
-								<div
-									class="status-line mono"
-									id="regStatus"
-									style="margin-bottom: 10px; text-align: center"
-								>
-									position face in frame
-								</div>
-								<button class="primary" id="captureBtn" disabled>
-									Capture face &amp; save
-								</button>
-							</div>
-						</div>
-					</section>
-				</main>
-			</div>
+  <div id="errorBanner"><button id="errorBannerClose">✕</button><span id="errorBannerText"></span></div>
 
-			<!-- ADMIN PAGE -->
-			<div id="adminPage" class="hidden">
-				<div class="page-header">
-					<div class="left">
-						<button class="back-btn" data-back>←</button>
-						<div>
-							<h1>Admin Records</h1>
-							<div class="sub">Employees &amp; hours</div>
-						</div>
-					</div>
-					<div class="user-badge" id="adminBadge"></div>
-				</div>
-				<div id="adminGate"></div>
-				<div id="adminContent" class="hidden">
-					<nav class="subtabs">
-						<button class="sub-btn active" data-sub="employees">
-							Employees
-						</button>
-						<button class="sub-btn" data-sub="dashboard">Dashboard</button>
-						<button
-							class="sub-btn hidden"
-							id="accountsSubBtn"
-							data-sub="accounts"
-						>
-							Accounts
-						</button>
-					</nav>
-					<main>
-						<section id="sub-employees">
-							<div class="card">
-								<div class="section-title">
-									Employees (<span id="empCount">0</span>)
-								</div>
-								<div id="empList"></div>
-							</div>
-						</section>
+  <!-- DATABASE SETUP GATE — shown once per device until connected -->
+  <div id="dbSetupGate" class="hidden">
+    <div class="wrap">
+      <h2>🔗 Connect your database</h2>
+      <p>Since your kiosk phone and admin phone are separate devices, records need to live in a real shared database instead of just this browser. This is a free Google Firebase project — do this once per device (you'll do it again on the other phone).</p>
+      <ol>
+        <li>Go to <b>console.firebase.google.com</b> and click <b>Add project</b> (any name, e.g. "attendance"). Google Analytics can be skipped.</li>
+        <li>In the left menu: <b>Build → Firestore Database → Create database</b>. Choose <b>Start in test mode</b>, pick a nearby region, click Enable.</li>
+        <li>Click the ⚙️ gear next to "Project Overview" → <b>Project settings</b>.</li>
+        <li>Scroll to "Your apps", click the <b>&lt;/&gt;</b> (web) icon, give it any nickname, register it.</li>
+        <li>Copy the 6 values shown (<code>apiKey</code>, <code>authDomain</code>, etc.) into the boxes below.</li>
+      </ol>
+      <div class="card">
+        <div class="field"><label>API Key</label><input type="text" id="cfgApiKey" /></div>
+        <div class="field"><label>Auth Domain</label><input type="text" id="cfgAuthDomain" placeholder="yourproject.firebaseapp.com" /></div>
+        <div class="field"><label>Project ID</label><input type="text" id="cfgProjectId" /></div>
+        <div class="field"><label>Storage Bucket</label><input type="text" id="cfgStorageBucket" placeholder="yourproject.appspot.com" /></div>
+        <div class="field"><label>Messaging Sender ID</label><input type="text" id="cfgSenderId" /></div>
+        <div class="field"><label>App ID</label><input type="text" id="cfgAppId" /></div>
+        <button class="primary" id="cfgConnectBtn">Save &amp; connect</button>
+        <div class="setup-error" id="cfgError"></div>
+      </div>
+      <p style="margin-top:4px;">Also open your Firestore <b>Rules</b> tab and paste this so the app is allowed to read/write (still only reachable by people who have this link):</p>
+      <div class="card"><code style="white-space:pre-wrap;display:block;">rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /timestamp_data/{doc} {
+      allow read, write: if true;
+    }
+  }
+}</code></div>
+    </div>
+  </div>
 
-						<section id="sub-dashboard" class="hidden">
-							<select class="emp-select" id="empFilter"></select>
-							<div class="range-tabs">
-								<button class="range-btn active" data-range="7">7 days</button>
-								<button class="range-btn" data-range="30">30 days</button>
-								<button class="range-btn" data-range="90">90 days</button>
-							</div>
-							<div id="dashList"></div>
-							<button
-								class="ghost"
-								id="exportBtn"
-								style="width: 100%; margin-top: 6px"
-							>
-								⬇ Export to Excel
-							</button>
-							<div class="disclaimer">
-								Hours are calculated by pairing consecutive check-in/check-out
-								punches per day. An unpaired final punch shows as "active" until
-								a matching check-out is recorded. A day with zero punches counts
-								as absent.
-							</div>
-						</section>
+  <!-- LOADING OVERLAY -->
+  <div id="loadingOverlay" class="hidden">
+    <div class="ring"></div>
+    <div class="msg" id="loadingMsg">Starting up…</div>
+    <div class="note">First time on this device, the face-recognition model (~6MB) has to download once. After that your browser caches it and this is instant.</div>
+  </div>
 
-						<section id="sub-accounts" class="hidden">
-							<div class="card">
-								<div class="section-title">Add manager account</div>
-								<div class="field">
-									<label>Username</label>
-									<input
-										type="text"
-										id="newMgrUsername"
-										placeholder="e.g. rita.manager"
-									/>
-								</div>
-								<div class="field">
-									<label>Password</label>
-									<input type="password" id="newMgrPassword" />
-								</div>
-								<button class="primary" id="addMgrBtn">
-									Create manager account
-								</button>
-								<div class="auth-error" id="mgrError"></div>
-							</div>
-							<div class="card">
-								<div class="section-title">All accounts</div>
-								<div id="acctList"></div>
-							</div>
-							<div class="disclaimer">
-								Passwords are salted and hashed (SHA-256) before being stored —
-								never saved in plain text. This app has no real backend server,
-								so treat this as reasonable protection for internal use, not
-								bank-grade security.
-							</div>
-						</section>
-					</main>
-				</div>
-			</div>
-		</div>
+  <!-- PAGE SELECT (landing) -->
+  <div id="pageSelect" class="hidden">
+    <div class="brandline"><span class="dot"></span><h1>TimeStamp</h1></div>
+    <div class="tile" id="goStation">
+      <div class="tile-icon">🖥️</div>
+      <div class="tile-title">Attendance Station</div>
+      <div class="tile-desc">The device employees use to punch in/out with face recognition. Also where new employees get registered.</div>
+    </div>
+    <div class="tile" id="goAdmin">
+      <div class="tile-icon">📊</div>
+      <div class="tile-title">Admin Records</div>
+      <div class="tile-desc">Employee list, daily hours, absences, and Excel export. Login required.</div>
+    </div>
+    <div style="text-align:center;margin-top:6px;">
+      <button class="danger-link" id="resetDbLink" style="font-size:11px;">⚙ Change database connection</button>
+    </div>
+  </div>
 
-		<script>
-			/* ================= Storage helpers (shared across every device using this link) ================= */
-			async function loadEmployees() {
-				try {
-					const r = await window.storage.get("employees", true);
-					return r ? JSON.parse(r.value) : [];
-				} catch (e) {
-					return [];
-				}
-			}
-			async function saveEmployees(list) {
-				try {
-					await window.storage.set("employees", JSON.stringify(list), true);
-				} catch (e) {
-					console.error(e);
-				}
-			}
-			async function loadPunches() {
-				try {
-					const r = await window.storage.get("punches", true);
-					return r ? JSON.parse(r.value) : [];
-				} catch (e) {
-					return [];
-				}
-			}
-			async function savePunches(list) {
-				try {
-					await window.storage.set("punches", JSON.stringify(list), true);
-				} catch (e) {
-					console.error(e);
-				}
-			}
-			async function loadAccounts() {
-				try {
-					const r = await window.storage.get("accounts", true);
-					return r ? JSON.parse(r.value) : [];
-				} catch (e) {
-					return [];
-				}
-			}
-			async function saveAccounts(list) {
-				try {
-					await window.storage.set("accounts", JSON.stringify(list), true);
-				} catch (e) {
-					console.error(e);
-				}
-			}
+  <!-- STATION PAGE -->
+  <div id="stationPage" class="hidden">
+    <div class="page-header">
+      <div class="left">
+        <button class="back-btn" data-back>←</button>
+        <div>
+          <h1>Attendance Station</h1>
+          <div class="sub">Punch clock</div>
+        </div>
+      </div>
+      <div class="user-badge" id="stationBadge"></div>
+    </div>
+    <nav class="subtabs">
+      <button class="sub-btn active" data-sub="kiosk">Kiosk</button>
+      <button class="sub-btn" data-sub="register">Register</button>
+    </nav>
+    <main>
+      <section id="sub-kiosk">
+        <div class="scan-frame">
+          <video id="kioskVideo" autoplay muted playsinline></video>
+          <canvas id="kioskCanvas"></canvas>
+          <div class="corner tl"></div><div class="corner tr"></div>
+          <div class="corner bl"></div><div class="corner br"></div>
+        </div>
+        <div class="status-bar">
+          <div class="status-line mono" id="statusLine">scanning…</div>
+          <div class="status-big" id="statusBig"></div>
+        </div>
+        <div class="clock mono" id="clock"></div>
+        <div class="kiosk-log">
+          <div class="section-title" style="margin-bottom:8px;">Recent punches</div>
+          <div id="kioskLog"></div>
+        </div>
+      </section>
 
-			/* ================= Password hashing (salted SHA-256) ================= */
-			function bufferToHex(buf) {
-				return Array.from(new Uint8Array(buf))
-					.map((b) => b.toString(16).padStart(2, "0"))
-					.join("");
-			}
-			function randomSalt() {
-				return bufferToHex(crypto.getRandomValues(new Uint8Array(16)));
-			}
-			async function hashPassword(password, salt) {
-				const enc = new TextEncoder();
-				const digest = await crypto.subtle.digest(
-					"SHA-256",
-					enc.encode(salt + ":" + password),
-				);
-				return bufferToHex(digest);
-			}
+      <section id="sub-register" class="hidden">
+        <div id="registerGate"></div>
+        <div id="registerContent" class="hidden">
+          <div class="card">
+            <div class="section-title">Register employee</div>
+            <div class="field">
+              <label>Full name</label>
+              <input type="text" id="newEmpName" placeholder="e.g. Sunita Thapa" />
+            </div>
+            <div class="mini-video-wrap">
+              <video id="regVideo" autoplay muted playsinline></video>
+            </div>
+            <div class="status-line mono" id="regStatus" style="margin-bottom:10px;text-align:center;">position face in frame</div>
+            <button class="primary" id="captureBtn" disabled>Capture face &amp; save</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
 
-			/* ================= State ================= */
-			let employees = [],
-				punches = [],
-				accounts = [];
-			let currentUser = null; // {username, role} — session only, cleared on refresh
-			let currentRange = 7;
+  <!-- ADMIN PAGE -->
+  <div id="adminPage" class="hidden">
+    <div class="page-header">
+      <div class="left">
+        <button class="back-btn" data-back>←</button>
+        <div>
+          <h1>Admin Records</h1>
+          <div class="sub">Employees &amp; hours</div>
+        </div>
+      </div>
+      <div class="user-badge" id="adminBadge"></div>
+    </div>
+    <div id="adminGate"></div>
+    <div id="adminContent" class="hidden">
+      <nav class="subtabs">
+        <button class="sub-btn active" data-sub="employees">Employees</button>
+        <button class="sub-btn" data-sub="dashboard">Dashboard</button>
+        <button class="sub-btn hidden" id="accountsSubBtn" data-sub="accounts">Accounts</button>
+      </nav>
+      <main>
+        <section id="sub-employees">
+          <div class="card">
+            <div class="section-title">Employees (<span id="empCount">0</span>)</div>
+            <div id="empList"></div>
+          </div>
+        </section>
 
-			function escapeHtml(str) {
-				return str.replace(
-					/[&<>"']/g,
-					(c) =>
-						({
-							"&": "&amp;",
-							"<": "&lt;",
-							">": "&gt;",
-							'"': "&quot;",
-							"'": "&#39;",
-						})[c],
-				);
-			}
+        <section id="sub-dashboard" class="hidden">
+          <select class="emp-select" id="empFilter"></select>
+          <div class="range-tabs">
+            <button class="range-btn active" data-range="7">7 days</button>
+            <button class="range-btn" data-range="30">30 days</button>
+            <button class="range-btn" data-range="90">90 days</button>
+          </div>
+          <div id="dashList"></div>
+          <button class="ghost" id="exportBtn" style="width:100%;margin-top:6px;">⬇ Export to Excel</button>
+          <div class="disclaimer">Hours are calculated by pairing consecutive check-in/check-out punches per day. An unpaired final punch shows as "active" until a matching check-out is recorded. A day with zero punches counts as absent.</div>
+        </section>
 
-			/* ================= Navigation: landing -> Station / Admin ================= */
-			document
-				.getElementById("goStation")
-				.addEventListener("click", () => enterPage("station"));
-			document
-				.getElementById("goAdmin")
-				.addEventListener("click", () => enterPage("admin"));
-			document
-				.querySelectorAll("[data-back]")
-				.forEach((btn) => btn.addEventListener("click", goHome));
+        <section id="sub-accounts" class="hidden">
+          <div class="card">
+            <div class="section-title">Add manager account</div>
+            <div class="field">
+              <label>Username</label>
+              <input type="text" id="newMgrUsername" placeholder="e.g. rita.manager" />
+            </div>
+            <div class="field">
+              <label>Password</label>
+              <input type="password" id="newMgrPassword" />
+            </div>
+            <button class="primary" id="addMgrBtn">Create manager account</button>
+            <div class="auth-error" id="mgrError"></div>
+          </div>
+          <div class="card">
+            <div class="section-title">All accounts</div>
+            <div id="acctList"></div>
+          </div>
+          <div class="disclaimer">Passwords are salted and hashed (SHA-256) before being stored — never saved in plain text. This app has no real backend server, so treat this as reasonable protection for internal use, not bank-grade security.</div>
+        </section>
+      </main>
+    </div>
+  </div>
 
-			function goHome() {
-				stopKioskCamera();
-				stopRegCamera();
-				document.getElementById("stationPage").classList.add("hidden");
-				document.getElementById("adminPage").classList.add("hidden");
-				document.getElementById("pageSelect").classList.remove("hidden");
-			}
+</div>
 
-			function enterPage(page) {
-				document.getElementById("pageSelect").classList.add("hidden");
-				if (page === "station") {
-					document.getElementById("adminPage").classList.add("hidden");
-					document.getElementById("stationPage").classList.remove("hidden");
-					renderUserBadge("stationBadge");
-					showSubTab("stationPage", "kiosk");
-				} else {
-					document.getElementById("stationPage").classList.add("hidden");
-					document.getElementById("adminPage").classList.remove("hidden");
-					renderUserBadge("adminBadge");
-					renderAdminGate();
-				}
-			}
+<script>
+/* ================= Error banner — every failure is now shown on screen, never swallowed silently ================= */
+function showError(context, err){
+  console.error(context, err);
+  const banner = document.getElementById('errorBanner');
+  const text = document.getElementById('errorBannerText');
+  text.textContent = '⚠ '+context+': '+(err && err.message ? err.message : err);
+  banner.classList.add('show');
+}
+document.getElementById('errorBannerClose').addEventListener('click', ()=>{
+  document.getElementById('errorBanner').classList.remove('show');
+});
 
-			/* Sub-tab switching shared by both pages */
-			document.querySelectorAll(".sub-btn").forEach((btn) => {
-				btn.addEventListener("click", () => {
-					const pageEl = btn.closest("#stationPage, #adminPage");
-					const pageId = pageEl.id;
-					const sub = btn.dataset.sub;
-					if (pageId === "adminPage" && !currentUser) {
-						return;
-					} // gate already shown, ignore
-					if (sub === "register" && !currentUser) {
-						renderRegisterGate();
-					}
-					if (
-						sub === "accounts" &&
-						(!currentUser || currentUser.role !== "admin")
-					) {
-						return;
-					}
-					showSubTab(pageId, sub);
-				});
-			});
+/* ================= Firebase / Firestore setup ================= */
+let db = null;
+const CONFIG_KEY = 'timestamp_firebase_config';
 
-			function showSubTab(pageId, sub) {
-				const pageEl = document.getElementById(pageId);
-				pageEl
-					.querySelectorAll(".sub-btn")
-					.forEach((b) => b.classList.toggle("active", b.dataset.sub === sub));
-				pageEl.querySelectorAll("main > section").forEach((s) => {
-					s.classList.toggle("hidden", s.id !== "sub-" + sub);
-				});
-				if (pageId === "stationPage") {
-					if (sub === "kiosk") {
-						startKioskCamera();
-						stopRegCamera();
-					} else {
-						stopKioskCamera();
-						if (currentUser) {
-							startRegCamera();
-						}
-					}
-				}
-				if (pageId === "adminPage") {
-					if (sub === "dashboard") renderDashboard();
-					if (sub === "employees") renderEmployeeList();
-					if (sub === "accounts") renderAccountsList();
-				}
-			}
+function getSavedConfig(){
+  try{ const raw = localStorage.getItem(CONFIG_KEY); return raw ? JSON.parse(raw) : null; }
+  catch(e){ return null; }
+}
+function saveConfig(cfg){ localStorage.setItem(CONFIG_KEY, JSON.stringify(cfg)); }
 
-			/* ================= Auth: shared login used by both Register (Station) and all of Admin ================= */
-			function buildAuthForm(containerId, onSuccess) {
-				const container = document.getElementById(containerId);
-				const isSetup = accounts.length === 0;
-				container.innerHTML = `
+async function connectFirebase(cfg){
+  firebase.initializeApp(cfg);
+  db = firebase.firestore();
+  // Prove the connection actually works before trusting it, instead of assuming success.
+  await db.collection('timestamp_data').doc('__ping').set({t: Date.now()});
+}
+
+document.getElementById('cfgConnectBtn').addEventListener('click', async ()=>{
+  const cfg = {
+    apiKey: document.getElementById('cfgApiKey').value.trim(),
+    authDomain: document.getElementById('cfgAuthDomain').value.trim(),
+    projectId: document.getElementById('cfgProjectId').value.trim(),
+    storageBucket: document.getElementById('cfgStorageBucket').value.trim(),
+    messagingSenderId: document.getElementById('cfgSenderId').value.trim(),
+    appId: document.getElementById('cfgAppId').value.trim()
+  };
+  const err = document.getElementById('cfgError');
+  err.textContent = '';
+  if(!cfg.apiKey || !cfg.projectId || !cfg.appId){ err.textContent = 'Please fill in at least API Key, Project ID, and App ID.'; return; }
+  try{
+    await connectFirebase(cfg);
+    saveConfig(cfg);
+    document.getElementById('dbSetupGate').classList.add('hidden');
+    startAppAfterConnection();
+  }catch(e){
+    err.textContent = 'Could not connect: '+e.message+'\n\nDouble-check the values, and make sure you set up Firestore Database (step 2) and pasted the Rules (shown below the form).';
+  }
+});
+
+/* Real-time listeners keep both devices in sync automatically — no manual refresh needed. */
+function initFirestoreListeners(){
+  db.collection('timestamp_data').doc('employees').onSnapshot(doc=>{
+    employees = (doc.exists && doc.data().list) || [];
+    renderEmpFilterOptions();
+    if(!document.getElementById('sub-employees').classList.contains('hidden')) renderEmployeeList();
+    if(!document.getElementById('sub-dashboard').classList.contains('hidden')) renderDashboard();
+  }, e=>showError('Employee sync', e));
+
+  db.collection('timestamp_data').doc('punches').onSnapshot(doc=>{
+    punches = (doc.exists && doc.data().list) || [];
+    renderKioskLogFromData();
+    if(!document.getElementById('sub-dashboard').classList.contains('hidden')) renderDashboard();
+  }, e=>showError('Punch sync', e));
+
+  db.collection('timestamp_data').doc('accounts').onSnapshot(doc=>{
+    accounts = (doc.exists && doc.data().list) || [];
+  }, e=>showError('Account sync', e));
+}
+
+async function saveEmployees(list){
+  try{ await db.collection('timestamp_data').doc('employees').set({list}); }
+  catch(e){ showError('Saving employee', e); }
+}
+async function savePunches(list){
+  try{ await db.collection('timestamp_data').doc('punches').set({list}); }
+  catch(e){ showError('Saving punch record', e); }
+}
+async function saveAccounts(list){
+  try{ await db.collection('timestamp_data').doc('accounts').set({list}); }
+  catch(e){ showError('Saving account', e); }
+}
+
+/* ================= Password hashing (salted SHA-256) ================= */
+function bufferToHex(buf){ return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join(''); }
+function randomSalt(){ return bufferToHex(crypto.getRandomValues(new Uint8Array(16))); }
+async function hashPassword(password, salt){
+  const enc = new TextEncoder();
+  const digest = await crypto.subtle.digest('SHA-256', enc.encode(salt+':'+password));
+  return bufferToHex(digest);
+}
+
+/* ================= State ================= */
+let employees = [], punches = [], accounts = [];
+let currentUser = null; // {username, role} — session only, cleared on refresh
+let currentRange = 7;
+
+function escapeHtml(str){ return str.replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+/* ================= Navigation: landing -> Station / Admin ================= */
+document.getElementById('goStation').addEventListener('click', ()=>enterPage('station'));
+document.getElementById('goAdmin').addEventListener('click', ()=>enterPage('admin'));
+document.querySelectorAll('[data-back]').forEach(btn=>btn.addEventListener('click', goHome));
+
+function goHome(){
+  stopKioskCamera(); stopRegCamera();
+  document.getElementById('stationPage').classList.add('hidden');
+  document.getElementById('adminPage').classList.add('hidden');
+  document.getElementById('pageSelect').classList.remove('hidden');
+}
+
+function enterPage(page){
+  document.getElementById('pageSelect').classList.add('hidden');
+  if(page==='station'){
+    document.getElementById('adminPage').classList.add('hidden');
+    document.getElementById('stationPage').classList.remove('hidden');
+    renderUserBadge('stationBadge');
+    showSubTab('stationPage', 'kiosk');
+  } else {
+    document.getElementById('stationPage').classList.add('hidden');
+    document.getElementById('adminPage').classList.remove('hidden');
+    renderUserBadge('adminBadge');
+    renderAdminGate();
+  }
+}
+
+/* Sub-tab switching shared by both pages */
+document.querySelectorAll('.sub-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    const pageEl = btn.closest('#stationPage, #adminPage');
+    const pageId = pageEl.id;
+    const sub = btn.dataset.sub;
+    if(pageId==='adminPage' && !currentUser){ return; } // gate already shown, ignore
+    if(sub==='register' && !currentUser){ renderRegisterGate(); }
+    if(sub==='accounts' && (!currentUser || currentUser.role!=='admin')){ return; }
+    showSubTab(pageId, sub);
+  });
+});
+
+function showSubTab(pageId, sub){
+  const pageEl = document.getElementById(pageId);
+  pageEl.querySelectorAll('.sub-btn').forEach(b=>b.classList.toggle('active', b.dataset.sub===sub));
+  pageEl.querySelectorAll('main > section').forEach(s=>{
+    s.classList.toggle('hidden', s.id !== 'sub-'+sub);
+  });
+  if(pageId==='stationPage'){
+    if(sub==='kiosk'){ startKioskCamera(); stopRegCamera(); }
+    else { stopKioskCamera(); if(currentUser){ startRegCamera(); } }
+  }
+  if(pageId==='adminPage'){
+    if(sub==='dashboard') renderDashboard();
+    if(sub==='employees') renderEmployeeList();
+    if(sub==='accounts') renderAccountsList();
+  }
+}
+
+/* ================= Auth: shared login used by both Register (Station) and all of Admin ================= */
+function buildAuthForm(containerId, onSuccess){
+  const container = document.getElementById(containerId);
+  const isSetup = accounts.length===0;
+  container.innerHTML = `
     <div class="auth-wrap">
       <div class="lock">🔒</div>
-      <h2>${isSetup ? "Set up admin account" : "Sign in"}</h2>
-      <p class="hint">${isSetup ? "No accounts exist yet — create the first admin account to continue." : "This area is restricted to admins and managers."}</p>
+      <h2>${isSetup ? 'Set up admin account' : 'Sign in'}</h2>
+      <p class="hint">${isSetup ? 'No accounts exist yet — create the first admin account to continue.' : 'This area is restricted to admins and managers.'}</p>
       <div class="card" style="text-align:left;">
         <div class="field"><label>Username</label><input type="text" id="${containerId}-user" /></div>
         <div class="field"><label>Password</label><input type="password" id="${containerId}-pass" /></div>
-        <div class="field ${isSetup ? "" : "hidden"}" id="${containerId}-confirmField">
+        <div class="field ${isSetup?'':'hidden'}" id="${containerId}-confirmField">
           <label>Confirm password</label><input type="password" id="${containerId}-confirm" />
         </div>
-        <button class="primary" id="${containerId}-submit">${isSetup ? "Create admin account" : "Sign in"}</button>
+        <button class="primary" id="${containerId}-submit">${isSetup?'Create admin account':'Sign in'}</button>
         <div class="auth-error" id="${containerId}-error"></div>
       </div>
     </div>
   `;
-				document
-					.getElementById(containerId + "-submit")
-					.addEventListener("click", async () => {
-						const username = document
-							.getElementById(containerId + "-user")
-							.value.trim();
-						const pw = document.getElementById(containerId + "-pass").value;
-						const err = document.getElementById(containerId + "-error");
-						err.textContent = "";
-						if (isSetup) {
-							const pw2 = document.getElementById(
-								containerId + "-confirm",
-							).value;
-							if (!username) {
-								err.textContent = "enter a username";
-								return;
-							}
-							if (pw.length < 6) {
-								err.textContent = "password must be at least 6 characters";
-								return;
-							}
-							if (pw !== pw2) {
-								err.textContent = "passwords do not match";
-								return;
-							}
-							const salt = randomSalt();
-							const hash = await hashPassword(pw, salt);
-							accounts.push({
-								username,
-								role: "admin",
-								salt,
-								hash,
-								createdAt: new Date().toISOString().slice(0, 10),
-							});
-							await saveAccounts(accounts);
-							currentUser = { username, role: "admin" };
-						} else {
-							const acct = accounts.find(
-								(a) => a.username.toLowerCase() === username.toLowerCase(),
-							);
-							if (!acct) {
-								err.textContent = "invalid username or password";
-								return;
-							}
-							const hash = await hashPassword(pw, acct.salt);
-							if (hash !== acct.hash) {
-								err.textContent = "invalid username or password";
-								return;
-							}
-							currentUser = { username: acct.username, role: acct.role };
-						}
-						onSuccess();
-					});
-			}
+  document.getElementById(containerId+'-submit').addEventListener('click', async ()=>{
+    const username = document.getElementById(containerId+'-user').value.trim();
+    const pw = document.getElementById(containerId+'-pass').value;
+    const err = document.getElementById(containerId+'-error');
+    err.textContent = '';
+    if(isSetup){
+      const pw2 = document.getElementById(containerId+'-confirm').value;
+      if(!username){ err.textContent = 'enter a username'; return; }
+      if(pw.length<6){ err.textContent = 'password must be at least 6 characters'; return; }
+      if(pw!==pw2){ err.textContent = 'passwords do not match'; return; }
+      const salt = randomSalt();
+      const hash = await hashPassword(pw, salt);
+      accounts.push({username, role:'admin', salt, hash, createdAt:new Date().toISOString().slice(0,10)});
+      await saveAccounts(accounts);
+      currentUser = {username, role:'admin'};
+    } else {
+      const acct = accounts.find(a=>a.username.toLowerCase()===username.toLowerCase());
+      if(!acct){ err.textContent = 'invalid username or password'; return; }
+      const hash = await hashPassword(pw, acct.salt);
+      if(hash !== acct.hash){ err.textContent = 'invalid username or password'; return; }
+      currentUser = {username: acct.username, role: acct.role};
+    }
+    onSuccess();
+  });
+}
 
-			function renderRegisterGate() {
-				if (currentUser) {
-					document.getElementById("registerGate").classList.add("hidden");
-					document.getElementById("registerContent").classList.remove("hidden");
-					startRegCamera();
-					return;
-				}
-				document.getElementById("registerGate").classList.remove("hidden");
-				document.getElementById("registerContent").classList.add("hidden");
-				buildAuthForm("registerGate", () => {
-					renderUserBadge("stationBadge");
-					document
-						.getElementById("accountsSubBtn")
-						.classList.toggle("hidden", currentUser.role !== "admin");
-					renderRegisterGate();
-					showSubTab("stationPage", "register");
-				});
-			}
+function renderRegisterGate(){
+  if(currentUser){
+    document.getElementById('registerGate').classList.add('hidden');
+    document.getElementById('registerContent').classList.remove('hidden');
+    startRegCamera();
+    return;
+  }
+  document.getElementById('registerGate').classList.remove('hidden');
+  document.getElementById('registerContent').classList.add('hidden');
+  buildAuthForm('registerGate', ()=>{
+    renderUserBadge('stationBadge');
+    document.getElementById('accountsSubBtn').classList.toggle('hidden', currentUser.role!=='admin');
+    renderRegisterGate();
+    showSubTab('stationPage','register');
+  });
+}
 
-			function renderAdminGate() {
-				if (currentUser) {
-					document.getElementById("adminGate").classList.add("hidden");
-					document.getElementById("adminContent").classList.remove("hidden");
-					document
-						.getElementById("accountsSubBtn")
-						.classList.toggle("hidden", currentUser.role !== "admin");
-					showSubTab("adminPage", "employees");
-					return;
-				}
-				document.getElementById("adminGate").classList.remove("hidden");
-				document.getElementById("adminContent").classList.add("hidden");
-				buildAuthForm("adminGate", () => {
-					renderUserBadge("adminBadge");
-					renderAdminGate();
-				});
-			}
+function renderAdminGate(){
+  if(currentUser){
+    document.getElementById('adminGate').classList.add('hidden');
+    document.getElementById('adminContent').classList.remove('hidden');
+    document.getElementById('accountsSubBtn').classList.toggle('hidden', currentUser.role!=='admin');
+    showSubTab('adminPage','employees');
+    return;
+  }
+  document.getElementById('adminGate').classList.remove('hidden');
+  document.getElementById('adminContent').classList.add('hidden');
+  buildAuthForm('adminGate', ()=>{
+    renderUserBadge('adminBadge');
+    renderAdminGate();
+  });
+}
 
-			function logout() {
-				currentUser = null;
-				renderUserBadge("stationBadge");
-				renderUserBadge("adminBadge");
-				document.getElementById("accountsSubBtn").classList.add("hidden");
-				goHome();
-			}
+function logout(){
+  currentUser = null;
+  renderUserBadge('stationBadge');
+  renderUserBadge('adminBadge');
+  document.getElementById('accountsSubBtn').classList.add('hidden');
+  goHome();
+}
 
-			function renderUserBadge(elId) {
-				const el = document.getElementById(elId);
-				if (!el) return;
-				if (currentUser) {
-					el.innerHTML = `<span>${escapeHtml(currentUser.username)}</span><span class="role-pill">${currentUser.role}</span><button class="logout-btn">Logout</button>`;
-					el.querySelector(".logout-btn").addEventListener("click", logout);
-				} else {
-					el.innerHTML = "";
-				}
-			}
+function renderUserBadge(elId){
+  const el = document.getElementById(elId);
+  if(!el) return;
+  if(currentUser){
+    el.innerHTML = `<span>${escapeHtml(currentUser.username)}</span><span class="role-pill">${currentUser.role}</span><button class="logout-btn">Logout</button>`;
+    el.querySelector('.logout-btn').addEventListener('click', logout);
+  } else {
+    el.innerHTML = '';
+  }
+}
 
-			/* ================= Accounts management (admin only) ================= */
-			document
-				.getElementById("addMgrBtn")
-				.addEventListener("click", async () => {
-					const username = document
-						.getElementById("newMgrUsername")
-						.value.trim();
-					const pw = document.getElementById("newMgrPassword").value;
-					const err = document.getElementById("mgrError");
-					err.textContent = "";
-					if (!username) {
-						err.textContent = "enter a username";
-						return;
-					}
-					if (pw.length < 6) {
-						err.textContent = "password must be at least 6 characters";
-						return;
-					}
-					if (
-						accounts.some(
-							(a) => a.username.toLowerCase() === username.toLowerCase(),
-						)
-					) {
-						err.textContent = "that username is already taken";
-						return;
-					}
-					const salt = randomSalt();
-					const hash = await hashPassword(pw, salt);
-					accounts.push({
-						username,
-						role: "manager",
-						salt,
-						hash,
-						createdAt: new Date().toISOString().slice(0, 10),
-					});
-					await saveAccounts(accounts);
-					document.getElementById("newMgrUsername").value = "";
-					document.getElementById("newMgrPassword").value = "";
-					renderAccountsList();
-				});
+/* ================= Accounts management (admin only) ================= */
+document.getElementById('addMgrBtn').addEventListener('click', async ()=>{
+  const username = document.getElementById('newMgrUsername').value.trim();
+  const pw = document.getElementById('newMgrPassword').value;
+  const err = document.getElementById('mgrError');
+  err.textContent = '';
+  if(!username){ err.textContent = 'enter a username'; return; }
+  if(pw.length<6){ err.textContent = 'password must be at least 6 characters'; return; }
+  if(accounts.some(a=>a.username.toLowerCase()===username.toLowerCase())){ err.textContent = 'that username is already taken'; return; }
+  const salt = randomSalt();
+  const hash = await hashPassword(pw, salt);
+  accounts.push({username, role:'manager', salt, hash, createdAt:new Date().toISOString().slice(0,10)});
+  await saveAccounts(accounts);
+  document.getElementById('newMgrUsername').value = '';
+  document.getElementById('newMgrPassword').value = '';
+  renderAccountsList();
+});
 
-			function renderAccountsList() {
-				const list = document.getElementById("acctList");
-				if (accounts.length === 0) {
-					list.innerHTML = '<div class="empty-note">No accounts yet.</div>';
-					return;
-				}
-				list.innerHTML = "";
-				accounts.forEach((acct) => {
-					const row = document.createElement("div");
-					row.className = "acct-row";
-					const admins = accounts.filter((a) => a.role === "admin");
-					const isSelf = currentUser && currentUser.username === acct.username;
-					const canRemove =
-						!isSelf && !(acct.role === "admin" && admins.length <= 1);
-					row.innerHTML = `
+function renderAccountsList(){
+  const list = document.getElementById('acctList');
+  if(accounts.length===0){ list.innerHTML = '<div class="empty-note">No accounts yet.</div>'; return; }
+  list.innerHTML = '';
+  accounts.forEach(acct=>{
+    const row = document.createElement('div');
+    row.className = 'acct-row';
+    const admins = accounts.filter(a=>a.role==='admin');
+    const isSelf = currentUser && currentUser.username===acct.username;
+    const canRemove = !isSelf && !(acct.role==='admin' && admins.length<=1);
+    row.innerHTML = `
       <div>
         <div class="who">${escapeHtml(acct.username)} <span class="role-pill">${acct.role}</span></div>
-        <div class="meta">since ${acct.createdAt}${isSelf ? " · you" : ""}</div>
+        <div class="meta">since ${acct.createdAt}${isSelf?' · you':''}</div>
       </div>
-      ${canRemove ? `<button class="danger-link">Remove</button>` : ""}
+      ${canRemove ? `<button class="danger-link">Remove</button>` : ''}
     `;
-					const btn = row.querySelector("button");
-					if (btn)
-						btn.addEventListener("click", async () => {
-							accounts = accounts.filter((a) => a.username !== acct.username);
-							await saveAccounts(accounts);
-							renderAccountsList();
-						});
-					list.appendChild(row);
-				});
-			}
+    const btn = row.querySelector('button');
+    if(btn) btn.addEventListener('click', async ()=>{
+      accounts = accounts.filter(a=>a.username!==acct.username);
+      await saveAccounts(accounts);
+      renderAccountsList();
+    });
+    list.appendChild(row);
+  });
+}
 
-			/* ================= Clock ================= */
-			setInterval(() => {
-				const el = document.getElementById("clock");
-				if (el)
-					el.textContent = new Date().toLocaleString("en-GB", {
-						weekday: "short",
-						year: "numeric",
-						month: "short",
-						day: "2-digit",
-						hour: "2-digit",
-						minute: "2-digit",
-						second: "2-digit",
-					});
-			}, 1000);
+/* ================= Clock ================= */
+setInterval(()=>{
+  const el = document.getElementById('clock');
+  if(el) el.textContent = new Date().toLocaleString('en-GB', {weekday:'short', year:'numeric', month:'short', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit'});
+},1000);
 
-			/* ================= Model loading ================= */
-			const MODEL_URL =
-				"https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@master/weights";
-			let modelsReady = false;
-			const DETECTOR_OPTS = new faceapi.TinyFaceDetectorOptions({
-				inputSize: 224,
-				scoreThreshold: 0.5,
-			});
+/* ================= Model loading ================= */
+const MODEL_URL = 'https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@master/weights';
+let modelsReady = false;
+const DETECTOR_OPTS = new faceapi.TinyFaceDetectorOptions({inputSize:224, scoreThreshold:0.5});
 
-			function setLoadingMsg(text) {
-				const el = document.getElementById("loadingMsg");
-				if (el) el.textContent = text;
-			}
+function setLoadingMsg(text){ const el = document.getElementById('loadingMsg'); if(el) el.textContent = text; }
 
-			async function loadModels() {
-				try {
-					setLoadingMsg("Loading face detector…");
-					await Promise.all([
-						faceapi.nets.tinyFaceDetector
-							.loadFromUri(MODEL_URL)
-							.then(() => setLoadingMsg("Loading landmarks…")),
-						faceapi.nets.faceLandmark68TinyNet.loadFromUri(MODEL_URL),
-						faceapi.nets.faceRecognitionNet
-							.loadFromUri(MODEL_URL)
-							.then(() => setLoadingMsg("Loading recognition model…")),
-					]);
-					modelsReady = true;
-					document.getElementById("captureBtn").disabled = false;
-					document.getElementById("loadingOverlay").classList.add("hidden");
-					document.getElementById("pageSelect").classList.remove("hidden");
-				} catch (e) {
-					console.error("Model load failed", e);
-					setLoadingMsg(
-						"Could not load — check your internet connection and reload the page.",
-					);
-				}
-			}
+async function loadModels(){
+  try{
+    setLoadingMsg('Loading face detector…');
+    await Promise.all([
+      faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL).then(()=>setLoadingMsg('Loading landmarks…')),
+      faceapi.nets.faceLandmark68TinyNet.loadFromUri(MODEL_URL),
+      faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL).then(()=>setLoadingMsg('Loading recognition model…'))
+    ]);
+    modelsReady = true;
+    document.getElementById('captureBtn').disabled = false;
+    document.getElementById('loadingOverlay').classList.add('hidden');
+    document.getElementById('pageSelect').classList.remove('hidden');
+  }catch(e){
+    showError('Loading face models', e);
+    setLoadingMsg('Could not load — check your internet connection and reload the page.');
+  }
+}
 
-			/* ================= Kiosk camera + recognition loop ================= */
-			let kioskStream = null,
-				kioskLoopHandle = null;
-			let lastPunchByEmp = {};
+/* ================= Kiosk camera + recognition loop ================= */
+let kioskStream = null, kioskLoopHandle = null;
+let lastPunchByEmp = {};
 
-			async function startKioskCamera() {
-				const video = document.getElementById("kioskVideo");
-				if (kioskStream) return;
-				try {
-					kioskStream = await navigator.mediaDevices.getUserMedia({
-						video: { facingMode: "user" },
-					});
-					video.srcObject = kioskStream;
-					setStatus("scanning…", "");
-					runKioskLoop();
-				} catch (e) {
-					setStatus("camera access denied", "no");
-				}
-			}
-			function stopKioskCamera() {
-				if (kioskLoopHandle) clearTimeout(kioskLoopHandle);
-				if (kioskStream) {
-					kioskStream.getTracks().forEach((t) => t.stop());
-					kioskStream = null;
-				}
-			}
-			function setStatus(line, cls, big) {
-				const l = document.getElementById("statusLine"),
-					b = document.getElementById("statusBig");
-				if (!l) return;
-				l.textContent = line;
-				l.className = "status-line mono " + (cls || "");
-				b.textContent = big || "";
-				b.className = "status-big " + (cls || "");
-			}
+async function startKioskCamera(){
+  const video = document.getElementById('kioskVideo');
+  if(kioskStream) return;
+  try{
+    kioskStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'}});
+    video.srcObject = kioskStream;
+    setStatus('scanning…', '');
+    runKioskLoop();
+  }catch(e){ setStatus('camera access denied', 'no'); }
+}
+function stopKioskCamera(){
+  if(kioskLoopHandle) clearTimeout(kioskLoopHandle);
+  if(kioskStream){ kioskStream.getTracks().forEach(t=>t.stop()); kioskStream=null; }
+}
+function setStatus(line, cls, big){
+  const l = document.getElementById('statusLine'), b = document.getElementById('statusBig');
+  if(!l) return;
+  l.textContent = line; l.className = 'status-line mono ' + (cls||'');
+  b.textContent = big || ''; b.className = 'status-big ' + (cls||'');
+}
 
-			async function runKioskLoop() {
-				if (!kioskStream) return;
-				const video = document.getElementById("kioskVideo");
-				const canvas = document.getElementById("kioskCanvas");
-				async function tick() {
-					if (!kioskStream) return;
-					if (modelsReady && video.readyState === 4) {
-						try {
-							const detection = await faceapi
-								.detectSingleFace(video, DETECTOR_OPTS)
-								.withFaceLandmarks(true)
-								.withFaceDescriptor();
-							const ctx = canvas.getContext("2d");
-							canvas.width = video.videoWidth;
-							canvas.height = video.videoHeight;
-							ctx.clearRect(0, 0, canvas.width, canvas.height);
-							if (detection) {
-								const box = detection.detection.box;
-								ctx.strokeStyle = "#E8A33D";
-								ctx.lineWidth = 3;
-								ctx.strokeRect(box.x, box.y, box.width, box.height);
-								if (employees.length === 0) {
-									setStatus("no employees registered yet", "no");
-								} else {
-									let best = null,
-										bestDist = Infinity;
-									for (const emp of employees) {
-										const d = faceapi.euclideanDistance(
-											detection.descriptor,
-											emp.descriptor,
-										);
-										if (d < bestDist) {
-											bestDist = d;
-											best = emp;
-										}
-									}
-									if (best && bestDist < 0.55) {
-										const now = Date.now();
-										const cooldownUntil = lastPunchByEmp[best.id] || 0;
-										if (now < cooldownUntil) {
-											const secsLeft = Math.ceil((cooldownUntil - now) / 1000);
-											setStatus(
-												"welcome " +
-													best.name +
-													" — recorded (" +
-													secsLeft +
-													"s)",
-												"ok",
-												"✓ " + best.name,
-											);
-										} else {
-											await recordPunch(best);
-											lastPunchByEmp[best.id] = now + 6000;
-										}
-									} else {
-										setStatus("face not recognized", "no", "✗ Not registered");
-									}
-								}
-							} else {
-								setStatus("scanning…", "");
-							}
-						} catch (e) {
-							/* keep looping */
-						}
-					}
-					kioskLoopHandle = setTimeout(tick, 500);
-				}
-				tick();
-			}
+async function runKioskLoop(){
+  if(!kioskStream) return;
+  const video = document.getElementById('kioskVideo');
+  const canvas = document.getElementById('kioskCanvas');
+  async function tick(){
+    if(!kioskStream) return;
+    if(modelsReady && video.readyState===4){
+      try{
+        const detection = await faceapi.detectSingleFace(video, DETECTOR_OPTS).withFaceLandmarks(true).withFaceDescriptor();
+        const ctx = canvas.getContext('2d');
+        canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+        ctx.clearRect(0,0,canvas.width,canvas.height);
+        if(detection){
+          const box = detection.detection.box;
+          ctx.strokeStyle = '#E8A33D'; ctx.lineWidth = 3;
+          ctx.strokeRect(box.x, box.y, box.width, box.height);
+          if(employees.length===0){
+            setStatus('no employees registered yet','no');
+          } else {
+            let best=null, bestDist=Infinity;
+            for(const emp of employees){
+              const d = faceapi.euclideanDistance(detection.descriptor, emp.descriptor);
+              if(d<bestDist){bestDist=d; best=emp;}
+            }
+            if(best && bestDist < 0.55){
+              const now = Date.now();
+              const cooldownUntil = lastPunchByEmp[best.id] || 0;
+              if(now < cooldownUntil){
+                const secsLeft = Math.ceil((cooldownUntil-now)/1000);
+                setStatus('welcome '+best.name+' — recorded ('+secsLeft+'s)','ok', '✓ '+best.name);
+              } else {
+                await recordPunch(best);
+                lastPunchByEmp[best.id] = now + 6000;
+              }
+            } else {
+              setStatus('face not recognized','no','✗ Not registered');
+            }
+          }
+        } else {
+          setStatus('scanning…','');
+        }
+      }catch(e){ /* keep looping */ }
+    }
+    kioskLoopHandle = setTimeout(tick, 500);
+  }
+  tick();
+}
 
-			async function recordPunch(emp) {
-				const dateStr = new Date().toISOString().slice(0, 10);
-				const todaysPunches = punches.filter(
-					(p) => p.employeeId === emp.id && p.date === dateStr,
-				);
-				const type = todaysPunches.length % 2 === 0 ? "in" : "out";
-				const punch = {
-					employeeId: emp.id,
-					name: emp.name,
-					date: dateStr,
-					time: Date.now(),
-					type,
-				};
-				punches.push(punch);
-				await savePunches(punches);
-				setStatus(
-					type === "in" ? "clocked in" : "clocked out",
-					"ok",
-					(type === "in" ? "✓ IN — " : "✓ OUT — ") + emp.name,
-				);
-				prependKioskLog(punch);
-			}
-			function prependKioskLog(punch) {
-				const log = document.getElementById("kioskLog");
-				const row = document.createElement("div");
-				row.className = "row";
-				const t = new Date(punch.time).toLocaleTimeString("en-GB", {
-					hour: "2-digit",
-					minute: "2-digit",
-				});
-				row.innerHTML = `<span class="name">${escapeHtml(punch.name)}</span><span class="tag-${punch.type}">${punch.type.toUpperCase()}</span><span>${t}</span>`;
-				log.prepend(row);
-				while (log.children.length > 8) log.removeChild(log.lastChild);
-			}
-			function renderKioskLogFromData() {
-				const log = document.getElementById("kioskLog");
-				log.innerHTML = "";
-				const recent = [...punches].sort((a, b) => b.time - a.time).slice(0, 8);
-				recent.forEach((p) => {
-					const row = document.createElement("div");
-					row.className = "row";
-					const t = new Date(p.time).toLocaleTimeString("en-GB", {
-						hour: "2-digit",
-						minute: "2-digit",
-					});
-					row.innerHTML = `<span class="name">${escapeHtml(p.name)}</span><span class="tag-${p.type}">${p.type.toUpperCase()}</span><span>${t}</span>`;
-					log.appendChild(row);
-				});
-			}
+async function recordPunch(emp){
+  const dateStr = new Date().toISOString().slice(0,10);
+  const todaysPunches = punches.filter(p=>p.employeeId===emp.id && p.date===dateStr);
+  const type = todaysPunches.length % 2 === 0 ? 'in' : 'out';
+  const punch = {employeeId:emp.id, name:emp.name, date:dateStr, time: Date.now(), type};
+  punches.push(punch);
+  await savePunches(punches);
+  setStatus(type==='in' ? 'clocked in' : 'clocked out', 'ok', (type==='in'?'✓ IN — ':'✓ OUT — ')+emp.name);
+  prependKioskLog(punch);
+}
+function prependKioskLog(punch){
+  const log = document.getElementById('kioskLog');
+  const row = document.createElement('div');
+  row.className = 'row';
+  const t = new Date(punch.time).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+  row.innerHTML = `<span class="name">${escapeHtml(punch.name)}</span><span class="tag-${punch.type}">${punch.type.toUpperCase()}</span><span>${t}</span>`;
+  log.prepend(row);
+  while(log.children.length>8) log.removeChild(log.lastChild);
+}
+function renderKioskLogFromData(){
+  const log = document.getElementById('kioskLog');
+  log.innerHTML = '';
+  const recent = [...punches].sort((a,b)=>b.time-a.time).slice(0,8);
+  recent.forEach(p=>{
+    const row = document.createElement('div');
+    row.className = 'row';
+    const t = new Date(p.time).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+    row.innerHTML = `<span class="name">${escapeHtml(p.name)}</span><span class="tag-${p.type}">${p.type.toUpperCase()}</span><span>${t}</span>`;
+    log.appendChild(row);
+  });
+}
 
-			/* ================= Registration camera ================= */
-			let regStream = null;
-			async function startRegCamera() {
-				const video = document.getElementById("regVideo");
-				if (regStream || !video) return;
-				try {
-					regStream = await navigator.mediaDevices.getUserMedia({
-						video: { facingMode: "user" },
-					});
-					video.srcObject = regStream;
-				} catch (e) {
-					document.getElementById("regStatus").textContent =
-						"camera access denied";
-				}
-			}
-			function stopRegCamera() {
-				if (regStream) {
-					regStream.getTracks().forEach((t) => t.stop());
-					regStream = null;
-				}
-			}
+/* ================= Registration camera ================= */
+let regStream = null;
+async function startRegCamera(){
+  const video = document.getElementById('regVideo');
+  if(regStream || !video) return;
+  try{
+    regStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'}});
+    video.srcObject = regStream;
+  }catch(e){ document.getElementById('regStatus').textContent = 'camera access denied'; }
+}
+function stopRegCamera(){ if(regStream){ regStream.getTracks().forEach(t=>t.stop()); regStream=null; } }
 
-			document
-				.getElementById("captureBtn")
-				.addEventListener("click", async () => {
-					const nameInput = document.getElementById("newEmpName");
-					const status = document.getElementById("regStatus");
-					const name = nameInput.value.trim();
-					if (!name) {
-						status.textContent = "enter a name first";
-						status.className = "status-line mono no";
-						return;
-					}
-					const video = document.getElementById("regVideo");
-					status.textContent = "detecting face…";
-					status.className = "status-line mono";
-					try {
-						const detection = await faceapi
-							.detectSingleFace(video, DETECTOR_OPTS)
-							.withFaceLandmarks(true)
-							.withFaceDescriptor();
-						if (!detection) {
-							status.textContent = "no face detected — try again";
-							status.className = "status-line mono no";
-							return;
-						}
-						const emp = {
-							id:
-								"emp_" +
-								Date.now() +
-								"_" +
-								Math.random().toString(36).slice(2, 7),
-							name,
-							descriptor: Array.from(detection.descriptor),
-							createdAt: new Date().toISOString().slice(0, 10),
-						};
-						employees.push(emp);
-						await saveEmployees(employees);
-						status.textContent = "saved ✓";
-						status.className = "status-line mono ok";
-						nameInput.value = "";
-						renderEmployeeList();
-						renderEmpFilterOptions();
-					} catch (e) {
-						console.error(e);
-						status.textContent = "error capturing face";
-						status.className = "status-line mono no";
-					}
-				});
+document.getElementById('captureBtn').addEventListener('click', async ()=>{
+  const nameInput = document.getElementById('newEmpName');
+  const status = document.getElementById('regStatus');
+  const name = nameInput.value.trim();
+  if(!name){ status.textContent = 'enter a name first'; status.className='status-line mono no'; return; }
+  const video = document.getElementById('regVideo');
+  status.textContent = 'detecting face…'; status.className='status-line mono';
+  try{
+    const detection = await faceapi.detectSingleFace(video, DETECTOR_OPTS).withFaceLandmarks(true).withFaceDescriptor();
+    if(!detection){ status.textContent = 'no face detected — try again'; status.className='status-line mono no'; return; }
+    const emp = {
+      id: 'emp_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),
+      name, descriptor: Array.from(detection.descriptor), createdAt: new Date().toISOString().slice(0,10)
+    };
+    employees.push(emp);
+    await saveEmployees(employees);
+    status.textContent = 'saved ✓'; status.className='status-line mono ok';
+    nameInput.value = '';
+    renderEmployeeList(); renderEmpFilterOptions();
+  }catch(e){
+    console.error(e);
+    status.textContent = 'error capturing face'; status.className='status-line mono no';
+  }
+});
 
-			function renderEmployeeList() {
-				const list = document.getElementById("empList");
-				document.getElementById("empCount").textContent = employees.length;
-				if (employees.length === 0) {
-					list.innerHTML =
-						'<div class="empty-note">No employees registered yet.</div>';
-					return;
-				}
-				list.innerHTML = "";
-				employees.forEach((emp) => {
-					const row = document.createElement("div");
-					row.className = "row-item";
-					row.innerHTML = `
+function renderEmployeeList(){
+  const list = document.getElementById('empList');
+  document.getElementById('empCount').textContent = employees.length;
+  if(employees.length===0){ list.innerHTML = '<div class="empty-note">No employees registered yet.</div>'; return; }
+  list.innerHTML = '';
+  employees.forEach(emp=>{
+    const row = document.createElement('div');
+    row.className = 'row-item';
+    row.innerHTML = `
       <div><div class="name">${escapeHtml(emp.name)}</div><div class="meta">since ${emp.createdAt}</div></div>
       <button class="danger-link">Remove</button>
     `;
-					row.querySelector("button").addEventListener("click", async () => {
-						employees = employees.filter((e) => e.id !== emp.id);
-						await saveEmployees(employees);
-						renderEmployeeList();
-						renderEmpFilterOptions();
-					});
-					list.appendChild(row);
-				});
-			}
+    row.querySelector('button').addEventListener('click', async ()=>{
+      employees = employees.filter(e=>e.id!==emp.id);
+      await saveEmployees(employees);
+      renderEmployeeList(); renderEmpFilterOptions();
+    });
+    list.appendChild(row);
+  });
+}
 
-			/* ================= Dashboard ================= */
-			document.querySelectorAll(".range-btn").forEach((btn) => {
-				btn.addEventListener("click", () => {
-					document
-						.querySelectorAll(".range-btn")
-						.forEach((b) => b.classList.remove("active"));
-					btn.classList.add("active");
-					currentRange = parseInt(btn.dataset.range);
-					renderDashboard();
-				});
-			});
-			document
-				.getElementById("empFilter")
-				.addEventListener("change", renderDashboard);
+/* ================= Dashboard ================= */
+document.querySelectorAll('.range-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.range-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    currentRange = parseInt(btn.dataset.range);
+    renderDashboard();
+  });
+});
+document.getElementById('empFilter').addEventListener('change', renderDashboard);
 
-			function renderEmpFilterOptions() {
-				const sel = document.getElementById("empFilter");
-				const currentVal = sel.value;
-				sel.innerHTML =
-					'<option value="all">All employees</option>' +
-					employees
-						.map(
-							(e) => `<option value="${e.id}">${escapeHtml(e.name)}</option>`,
-						)
-						.join("");
-				if ([...sel.options].some((o) => o.value === currentVal))
-					sel.value = currentVal;
-			}
-			function dateStrDaysAgo(n) {
-				const d = new Date();
-				d.setDate(d.getDate() - n);
-				return d.toISOString().slice(0, 10);
-			}
+function renderEmpFilterOptions(){
+  const sel = document.getElementById('empFilter');
+  const currentVal = sel.value;
+  sel.innerHTML = '<option value="all">All employees</option>' + employees.map(e=>`<option value="${e.id}">${escapeHtml(e.name)}</option>`).join('');
+  if([...sel.options].some(o=>o.value===currentVal)) sel.value = currentVal;
+}
+function dateStrDaysAgo(n){ const d = new Date(); d.setDate(d.getDate()-n); return d.toISOString().slice(0,10); }
 
-			function computeEmployeeDays(emp, rangeDays) {
-				const days = [];
-				for (let i = rangeDays - 1; i >= 0; i--) {
-					const ds = dateStrDaysAgo(i);
-					const dayPunches = punches
-						.filter((p) => p.employeeId === emp.id && p.date === ds)
-						.sort((a, b) => a.time - b.time);
-					let totalMs = 0;
-					const sessions = [];
-					for (let j = 0; j < dayPunches.length; j += 2) {
-						const inP = dayPunches[j],
-							outP = dayPunches[j + 1];
-						if (inP && outP) {
-							totalMs += outP.time - inP.time;
-							sessions.push({ start: inP.time, end: outP.time, active: false });
-						} else if (inP) {
-							sessions.push({ start: inP.time, end: Date.now(), active: true });
-						}
-					}
-					const createdBeforeOrOn = emp.createdAt <= ds;
-					days.push({
-						date: ds,
-						punches: dayPunches,
-						sessions,
-						totalMs,
-						isAbsent:
-							createdBeforeOrOn &&
-							dayPunches.length === 0 &&
-							ds < new Date().toISOString().slice(0, 10),
-						isToday: ds === new Date().toISOString().slice(0, 10),
-					});
-				}
-				return days;
-			}
-			function msToHrsLabel(ms) {
-				const totalMin = Math.round(ms / 60000);
-				const h = Math.floor(totalMin / 60),
-					m = totalMin % 60;
-				return h + "h " + (m < 10 ? "0" : "") + m + "m";
-			}
+function computeEmployeeDays(emp, rangeDays){
+  const days = [];
+  for(let i=rangeDays-1;i>=0;i--){
+    const ds = dateStrDaysAgo(i);
+    const dayPunches = punches.filter(p=>p.employeeId===emp.id && p.date===ds).sort((a,b)=>a.time-b.time);
+    let totalMs = 0; const sessions = [];
+    for(let j=0;j<dayPunches.length;j+=2){
+      const inP = dayPunches[j], outP = dayPunches[j+1];
+      if(inP && outP){ totalMs += (outP.time - inP.time); sessions.push({start:inP.time, end:outP.time, active:false}); }
+      else if(inP){ sessions.push({start:inP.time, end:Date.now(), active:true}); }
+    }
+    const createdBeforeOrOn = emp.createdAt <= ds;
+    days.push({ date: ds, punches: dayPunches, sessions, totalMs,
+      isAbsent: createdBeforeOrOn && dayPunches.length===0 && ds < new Date().toISOString().slice(0,10),
+      isToday: ds === new Date().toISOString().slice(0,10) });
+  }
+  return days;
+}
+function msToHrsLabel(ms){
+  const totalMin = Math.round(ms/60000);
+  const h = Math.floor(totalMin/60), m = totalMin%60;
+  return h+'h '+(m<10?'0':'')+m+'m';
+}
 
-			function renderDashboard() {
-				const listEl = document.getElementById("dashList");
-				if (employees.length === 0) {
-					listEl.innerHTML =
-						'<div class="empty-note">No employees registered yet.</div>';
-					return;
-				}
-				const filterId = document.getElementById("empFilter").value || "all";
-				const targets =
-					filterId === "all"
-						? employees
-						: employees.filter((e) => e.id === filterId);
-				listEl.innerHTML = "";
-				targets.forEach((emp) => {
-					const days = computeEmployeeDays(emp, currentRange);
-					const totalMs = days.reduce((s, d) => s + d.totalMs, 0);
-					const absentCount = days.filter((d) => d.isAbsent).length;
-					const presentCount = days.filter((d) => d.punches.length > 0).length;
-					const card = document.createElement("div");
-					card.className = "emp-card";
-					let dayLines = "";
-					days.forEach((d) => {
-						const label = d.date.slice(5);
-						if (d.isAbsent) {
-							dayLines += `<div class="day-line absent"><div class="date">${label}</div><div class="track"></div><div class="hrs">—</div></div>`;
-						} else if (d.punches.length === 0) {
-							dayLines += `<div class="day-line"><div class="date">${label}</div><div class="track"></div><div class="hrs">·</div></div>`;
-						} else {
-							const dayStartMs = new Date(d.date + "T00:00:00").getTime();
-							let segs = "";
-							d.sessions.forEach((s) => {
-								const left = Math.max(
-									0,
-									((s.start - dayStartMs) / 86400000) * 100,
-								);
-								const width = Math.max(
-									0.6,
-									((s.end - s.start) / 86400000) * 100,
-								);
-								segs += `<div class="seg" style="left:${left}%;width:${width}%;${s.active ? "background:var(--success);" : ""}"></div>`;
-							});
-							const hasActive = d.sessions.some((s) => s.active);
-							dayLines += `<div class="day-line"><div class="date">${label}</div><div class="track">${segs}</div><div class="hrs">${hasActive ? "active" : msToHrsLabel(d.totalMs)}</div></div>`;
-						}
-					});
-					card.innerHTML = `
+function renderDashboard(){
+  const listEl = document.getElementById('dashList');
+  if(employees.length===0){ listEl.innerHTML = '<div class="empty-note">No employees registered yet.</div>'; return; }
+  const filterId = document.getElementById('empFilter').value || 'all';
+  const targets = filterId==='all' ? employees : employees.filter(e=>e.id===filterId);
+  listEl.innerHTML = '';
+  targets.forEach(emp=>{
+    const days = computeEmployeeDays(emp, currentRange);
+    const totalMs = days.reduce((s,d)=>s+d.totalMs,0);
+    const absentCount = days.filter(d=>d.isAbsent).length;
+    const presentCount = days.filter(d=>d.punches.length>0).length;
+    const card = document.createElement('div');
+    card.className = 'emp-card';
+    let dayLines = '';
+    days.forEach(d=>{
+      const label = d.date.slice(5);
+      if(d.isAbsent){
+        dayLines += `<div class="day-line absent"><div class="date">${label}</div><div class="track"></div><div class="hrs">—</div></div>`;
+      } else if(d.punches.length===0){
+        dayLines += `<div class="day-line"><div class="date">${label}</div><div class="track"></div><div class="hrs">·</div></div>`;
+      } else {
+        const dayStartMs = new Date(d.date+'T00:00:00').getTime();
+        let segs = '';
+        d.sessions.forEach(s=>{
+          const left = Math.max(0,(s.start - dayStartMs)/86400000*100);
+          const width = Math.max(0.6,(s.end - s.start)/86400000*100);
+          segs += `<div class="seg" style="left:${left}%;width:${width}%;${s.active?'background:var(--success);':''}"></div>`;
+        });
+        const hasActive = d.sessions.some(s=>s.active);
+        dayLines += `<div class="day-line"><div class="date">${label}</div><div class="track">${segs}</div><div class="hrs">${hasActive?'active':msToHrsLabel(d.totalMs)}</div></div>`;
+      }
+    });
+    card.innerHTML = `
       <div class="head"><div class="name">${escapeHtml(emp.name)}</div><div class="stamp">${msToHrsLabel(totalMs)}</div></div>
       <div class="summary-row"><div><b>${presentCount}</b>present</div><div><b>${absentCount}</b>absent</div><div><b>${days.length}</b>days shown</div></div>
       ${dayLines}
     `;
-					listEl.appendChild(card);
-				});
-			}
+    listEl.appendChild(card);
+  });
+}
 
-			document
-				.getElementById("exportBtn")
-				.addEventListener("click", exportToExcel);
-			function exportToExcel() {
-				const filterId = document.getElementById("empFilter").value || "all";
-				const targets =
-					filterId === "all"
-						? employees
-						: employees.filter((e) => e.id === filterId);
-				const rows = [];
-				targets.forEach((emp) => {
-					const days = computeEmployeeDays(emp, currentRange);
-					days.forEach((d) => {
-						let status;
-						if (d.isAbsent) status = "Absent";
-						else if (d.punches.length === 0) status = "No record";
-						else if (d.sessions.some((s) => s.active))
-							status = "Active (not clocked out)";
-						else status = "Present";
-						rows.push({
-							Employee: emp.name,
-							Date: d.date,
-							Status: status,
-							"Hours Worked":
-								d.isAbsent || d.punches.length === 0
-									? 0
-									: +(d.totalMs / 3600000).toFixed(2),
-						});
-					});
-				});
-				if (rows.length === 0) {
-					alert("No records to export for this selection.");
-					return;
-				}
-				const ws = XLSX.utils.json_to_sheet(rows);
-				ws["!cols"] = [{ wch: 22 }, { wch: 12 }, { wch: 22 }, { wch: 14 }];
-				const wb = XLSX.utils.book_new();
-				XLSX.utils.book_append_sheet(wb, ws, "Attendance");
-				XLSX.writeFile(
-					wb,
-					"attendance_" + new Date().toISOString().slice(0, 10) + ".xlsx",
-				);
-			}
+document.getElementById('exportBtn').addEventListener('click', exportToExcel);
+function exportToExcel(){
+  const filterId = document.getElementById('empFilter').value || 'all';
+  const targets = filterId==='all' ? employees : employees.filter(e=>e.id===filterId);
+  const rows = [];
+  targets.forEach(emp=>{
+    const days = computeEmployeeDays(emp, currentRange);
+    days.forEach(d=>{
+      let status;
+      if(d.isAbsent) status = 'Absent';
+      else if(d.punches.length===0) status = 'No record';
+      else if(d.sessions.some(s=>s.active)) status = 'Active (not clocked out)';
+      else status = 'Present';
+      rows.push({ 'Employee': emp.name, 'Date': d.date, 'Status': status,
+        'Hours Worked': (d.isAbsent || d.punches.length===0) ? 0 : +(d.totalMs/3600000).toFixed(2) });
+    });
+  });
+  if(rows.length===0){ alert('No records to export for this selection.'); return; }
+  const ws = XLSX.utils.json_to_sheet(rows);
+  ws['!cols'] = [{wch:22},{wch:12},{wch:22},{wch:14}];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Attendance');
+  XLSX.writeFile(wb, 'attendance_'+new Date().toISOString().slice(0,10)+'.xlsx');
+}
 
-			/* ================= Init ================= */
-			async function init() {
-				employees = await loadEmployees();
-				punches = await loadPunches();
-				accounts = await loadAccounts();
-				renderKioskLogFromData();
-				renderEmpFilterOptions();
-				await loadModels();
-			}
-			init();
-		</script>
-	</body>
+document.getElementById('resetDbLink').addEventListener('click', ()=>{
+  if(confirm('This clears the saved database connection on THIS device only (your data stays safe in Firebase). You\'ll need to re-enter the same Firebase project details. Continue?')){
+    localStorage.removeItem(CONFIG_KEY);
+    location.reload();
+  }
+});
+
+/* ================= Init ================= */
+async function startAppAfterConnection(){
+  initFirestoreListeners();
+  document.getElementById('loadingOverlay').classList.remove('hidden');
+  await loadModels();
+}
+
+async function init(){
+  const savedCfg = getSavedConfig();
+  if(!savedCfg){
+    document.getElementById('dbSetupGate').classList.remove('hidden');
+    return;
+  }
+  try{
+    await connectFirebase(savedCfg);
+    await startAppAfterConnection();
+  }catch(e){
+    showError('Database connection', e);
+    document.getElementById('dbSetupGate').classList.remove('hidden');
+  }
+}
+init();
+</script>
+</body>
 </html>
